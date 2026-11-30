@@ -34,7 +34,7 @@ function devCard(d){const img=(S.img||{})[d.c],doc=(S.docs||{})[d.c],kw=encodeUR
 return `<div class="dev"><h4>${esc(d.n)} <span class="mute">${c} · ${CATS[d.k]}</span></h4>${img?`<img src="${img}" alt="" style="max-width:160px;border-radius:4px;display:block;margin:4px 0">`:''}<div>${esc(d.d)}</div>
 <div class="row" style="margin-top:6px"><button data-c="${c}" onclick="pickImg(this.dataset.c)">Ảnh</button>${d.w?`<button onclick="showW('${d.w}')">Xem sơ đồ</button>`:''}${d.my?`<button class="d" data-c="${c}" onclick="delDev(this.dataset.c)">Xóa</button>`:''}</div>
 <h4 style="margin:12px 0 6px">Tài liệu đấu nối, nguyên lý, cấu hình</h4>
-<div class="row"><button class="p" data-c="${c}" onclick="findDoc(this.dataset.c)">Dò bằng AI</button><button data-c="${c}" onclick="findPic(this.dataset.c,'pic')">Hình ảnh</button><button data-c="${c}" onclick="findPic(this.dataset.c,'wire')">Sơ đồ đấu dây</button>${lk('Manual PDF',g+'q='+kw+'+manual+filetype:pdf')}${lk('Cấu hình',g+'q='+kw+'+configuration+setup')}${lk('YouTube','https://www.youtube.com/results?search_query='+kw)}</div>
+<div class="row"><button class="p" data-c="${c}" onclick="findDoc(this.dataset.c)">Dò bằng AI</button>${lk('Manual PDF',g+'q='+kw+'+manual+filetype:pdf')}${lk('Cấu hình',g+'q='+kw+'+configuration+setup')}${lk('YouTube','https://www.youtube.com/results?search_query='+kw)}</div>
 <div id="docm" class="mute"></div><div id="docr">${renDoc(doc)}</div></div>`}
 function renDoc(d){if(!d)return '<div class="mute">Chưa dò. Bấm "Dò bằng AI" (cần API key ở tab Khảo sát) hoặc dùng các liên kết tìm nhanh.</div>';
 const sec=(t,x)=>x?`<h4 style="margin:10px 0 2px">${t}</h4><div style="white-space:pre-wrap">${esc(x)}</div>`:'';
@@ -49,16 +49,18 @@ system:'Dùng web_search tìm '+(kind==='wire'?'sơ đồ đấu dây (wiring di
 const j=await res.json();if(!res.ok)throw new Error(j.error&&j.error.message||res.status);
 const t=j.content.filter(x=>x.type==='text').map(x=>x.text).join(''),o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
 return{note:o.note||'',images:(o.images||[]).filter(i=>/^https?:\/\//i.test(i.u||'')).slice(0,6)}}
-async function findPic(c,kind){const d=all().find(x=>x.c===c);if(!d)return;const q=d.n.includes(d.c)?d.n:d.c+' '+d.n,box=$(kind==='wire'?'wres':'ires'),key=$('ak').value.trim(),lb=kind==='wire'?'sơ đồ đấu dây':'hình ảnh';
-if(kind==='pic')$('imsel').value=c;
-box.innerHTML='<div class="mute" style="margin:8px 0">Đang tìm '+lb+' cho '+esc(c)+'...</div>';box.scrollIntoView({behavior:'smooth',block:'nearest'});
+async function findPic(c,kind,force){const d=all().find(x=>x.c===c);if(!d)return;const q=d.n.includes(d.c)?d.n:d.c+' '+d.n,box=$(kind==='wire'?'wres':'ires'),key=$('ak').value.trim(),lb=kind==='wire'?'sơ đồ đấu dây':'hình ảnh',PC=S.pics=S.pics||{},ck=c+'|'+kind;
+let r=!force&&PC[ck];
+if(!r){box.innerHTML='<div class="mute" style="margin:8px 0">Đang tìm '+lb+' cho '+esc(c)+'...</div>';
 let imgs=[],note='',src='',err='';
 if(key){try{const o=await aiImgs(q,kind,key);imgs=o.images;note=o.note;src='AI + web'}catch(e){err=e.message}}
 if(!imgs.length){try{imgs=await commons(kind==='wire'?q+' wiring diagram':q);if(imgs.length)src='Wikimedia Commons'}catch(e){}}
-const g=encodeURIComponent(q+(kind==='wire'?' wiring diagram':''));
-box.innerHTML=`<h4 style="margin:10px 0 4px">Kết quả ${lb}: ${esc(c)}${src?` <span class="mute">(${src})</span>`:''}</h4>`+(note?`<div style="white-space:pre-wrap;margin-bottom:6px">${esc(note)}</div>`:'')+
-(imgs.length?'<div class="row" style="align-items:flex-start">'+imgs.map(i=>`<div class="dev" style="width:150px;text-align:center"><a href="${esc(i.u)}" target="_blank" rel="noopener"><img src="${esc(i.u)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.dev').remove()" style="width:100%;border-radius:4px"></a><div class="mute">${esc((i.t||'').slice(0,40))}</div>${kind==='pic'?`<button data-c="${esc(c)}" data-u="${esc(i.u)}" onclick="useImg(this.dataset.c,this.dataset.u)">Dùng làm ảnh</button>`:''}</div>`).join('')+'</div><div class="mute">Ảnh tìm tự động, có thể chưa chính xác — đối chiếu tài liệu gốc của hãng.</div>'
-:'<div class="mute">Không tìm thấy ảnh phù hợp'+(key?'':' (nhập API key ở tab Khảo sát để AI tìm sâu hơn)')+(err?' — lỗi AI: '+esc(err):'')+'. <a href="https://www.google.com/search?tbm=isch&q='+g+'" target="_blank" rel="noopener">Mở Google Images</a> nếu cần.</div>')}
+r={imgs,note,src,err};if(imgs.length||note){PC[ck]=r;save()}}
+if(curDev!==c)return;
+box.innerHTML=`<h4 style="margin:10px 0 4px">Kết quả ${lb}: ${esc(c)}${r.src?` <span class="mute">(${r.src})</span>`:''} <button data-c="${esc(c)}" data-k="${kind}" onclick="findPic(this.dataset.c,this.dataset.k,1)">Tìm lại</button></h4>`+(r.note?`<div style="white-space:pre-wrap;margin-bottom:6px">${esc(r.note)}</div>`:'')+
+(r.imgs.length?'<div class="row" style="align-items:flex-start">'+r.imgs.map(i=>`<div class="dev" style="width:150px;text-align:center"><img src="${esc(i.u)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.dev').remove()" onclick="const p=this.closest('.dev');p.style.width=p.style.width==='100%'?'150px':'100%'" style="width:100%;border-radius:4px;cursor:zoom-in"><div class="mute">${esc((i.t||'').slice(0,40))}</div>${kind==='pic'?`<button data-c="${esc(c)}" data-u="${esc(i.u)}" onclick="useImg(this.dataset.c,this.dataset.u)">Dùng làm ảnh</button>`:''}</div>`).join('')+'</div><div class="mute">Bấm vào ảnh để phóng to. Ảnh tìm tự động, có thể chưa chính xác — đối chiếu tài liệu gốc của hãng.</div>'
+:'<div class="mute">Không tìm thấy ảnh phù hợp'+(key?'':' (nhập API key ở tab Khảo sát để AI tìm sâu hơn)')+(r.err?' — lỗi AI: '+esc(r.err):'')+'.</div>')}
+function autoPics(c){findPic(c,'pic');findPic(c,'wire')}
 function useImg(c,u){(S.img=S.img||{})[c]=u;save();renImg();renDevs()}
 async function findDoc(c){const d=all().find(x=>x.c===c),key=$('ak').value.trim(),m=$('docm');
 if(!key){m.textContent='Chưa có API key — nhập ở tab Khảo sát → Cài đặt AI, hoặc dùng các liên kết tìm nhanh bên cạnh.';return}
@@ -75,8 +77,8 @@ function renDevs(hl){if(hl)curDev=hl;const d=curDev&&all().find(x=>x.c.toLowerCa
 function renSug(){const q=$('q').value.toLowerCase().trim(),c=$('cat').value,box=$('sug');if(!q){box.hidden=true;return}
 const r=all().filter(d=>(c===''||d.k==c)&&(d.c+d.n+d.d).toLowerCase().includes(q)).slice(0,8);
 box.innerHTML=r.length?r.map(d=>`<div class="sg" data-c="${esc(d.c)}" onclick="pickDev(this.dataset.c)"><b>${esc(d.c)}</b> <span class="mute">${esc(d.n)} · ${CATS[d.k]}</span></div>`).join(''):'<div class="mute" style="padding:8px">Không thấy thiết bị. Thêm mới ở khung bên cạnh.</div>';box.hidden=false}
-function pickDev(c){$('q').value=c;$('qx').hidden=false;curDev=c;renDevs();const d=all().find(x=>x.c===c);if(d&&d.w)showW(d.w);$('q').blur()}
-function clrQ(){$('q').value='';$('qx').hidden=true;$('sug').hidden=true;curDev=null;renDevs();$('q').focus()}
+function pickDev(c){$('q').value=c;$('qx').hidden=false;curDev=c;renDevs();const d=all().find(x=>x.c===c);if(d&&d.w)showW(d.w);autoPics(c);$('q').blur()}
+function clrQ(){$('q').value='';$('qx').hidden=true;$('sug').hidden=true;curDev=null;renDevs();$('ires').innerHTML='';$('wres').innerHTML='';$('q').focus()}
 function addDev(){const c=$('nc').value.trim();if(!c)return;P().dev.push({c,n:$('nn').value||c,k:+$('nk').value,d:$('nd').value,my:1});save();$('nc').value=$('nn').value=$('nd').value='';renDevs();renImg()}
 function delDev(c){P().dev=P().dev.filter(d=>d.c!==c);save();if(curDev===c)curDev=null;renDevs();renImg()}
 $('q').oninput=()=>{$('qx').hidden=!$('q').value;renSug()};$('q').onfocus=()=>{renSug();$('q').select()};$('cat').onchange=renSug;
@@ -111,7 +113,7 @@ catch(e){$('scanmsg').textContent='Không mở được camera (cần cấp quy�
 function stopScan(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;cancelAnimationFrame(raf);$('scanbox').hidden=true}
 $('qrf').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height);const r=window.jsQR&&jsQR(d.data,d.width,d.height);r?found(r.data):($('scanmsg').textContent='Không đọc được QR trong ảnh.')};im.src=URL.createObjectURL(f)};
 function found(t){t=t.trim();const m=all().find(d=>t.toLowerCase()===d.c.toLowerCase()||t.toLowerCase().includes(d.c.toLowerCase()));
-if(m){$('q').value=m.c;$('cat').value='';renDevs(m.c);if(m.w)showW(m.w)}else{$('nc').value=t;$('q').value='';renDevs();$('devs').innerHTML='<div class="mute">Chưa có thiết bị mã "'+esc(t)+'". Mã đã điền sẵn vào khung Thêm thiết bị.</div>'}}
+if(m){$('q').value=m.c;$('cat').value='';renDevs(m.c);if(m.w)showW(m.w);autoPics(m.c)}else{$('nc').value=t;$('q').value='';renDevs();$('devs').innerHTML='<div class="mute">Chưa có thiết bị mã "'+esc(t)+'". Mã đã điền sẵn vào khung Thêm thiết bị.</div>'}}
 
 function refresh(){pjList();renDevs();showW($('wk').value||'npn');renSV();renImg()}
 /* ---------- Khảo sát ---------- */
