@@ -30,3 +30,8 @@ td input{width:100%}
 .wrap{overflow-x:auto}
 canvas{width:100%;max-width:640px;border:1px solid var(--line);border-radius:6px;background:var(--code);display:block}
 #qrv{width:100%;max-width:360px;border-radius:6px;background:#000}
+a.lk{border:1px solid var(--line);border-radius:6px;padding:6px 9px;color:var(--ac);text-decoration:none;font-size:14px}
+#sug{border:1px solid var(--line);border-radius:6px;background:var(--card);margin:-2px 0 8px;max-height:280px;overflow:auto}
+.sg{padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)}.sg:hover{background:var(--code)}
+.xw{position:relative;flex:1;min-width:160px}.xw input{width:100%;padding-right:34px}
+.xb{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;line-height:1;color:var(--mute);padding:4px 9px}
