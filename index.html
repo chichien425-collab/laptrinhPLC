@@ -15,7 +15,7 @@
 <span id="pb" class="row" style="margin:0;width:100%" hidden><span id="pl"></span><input id="pn" style="flex:1;min-width:140px"><button class="p" id="pok">OK</button><button id="pcx">Hủy</button></span>
 </header>
 <main>
-<nav><button data-t="t4" class="on">Khảo sát</button><button data-t="t1">Tra cứu</button><button data-t="t2">Sinh code</button><button data-t="t3">Mô phỏng</button></nav>
+<nav><button data-t="t4" class="on">Khảo sát</button><button data-t="t1">Tra cứu</button></nav>
 
 <div id="t1" class="tab">
 <section><h3>Tra cứu thiết bị</h3>
@@ -39,22 +39,6 @@
 <div class="row" style="margin-top:6px"><button class="p" onclick="svAI()">Sinh câu hỏi bằng AI</button><button onclick="svOff()">Sinh mẫu (offline)</button><button onclick="svCp()">Sao chép</button><button class="d" onclick="svClr()">Xóa hết</button></div>
 <details><summary class="mute">Cài đặt AI (API key Anthropic)</summary><div class="row" style="margin-top:6px"><input id="ak" type="password" placeholder="sk-ant-..." style="flex:1;min-width:200px"><input id="am" value="claude-sonnet-5-5" style="width:170px"></div><div class="mute">Key chỉ lưu trong trình duyệt của bạn và chỉ gửi tới api.anthropic.com. AI không chạy được trên bản xem thử trong khung chat, hãy dùng bản deploy.</div></details>
 <div class="mute" id="svm"></div></section><section><h3>Danh sách câu hỏi khảo sát</h3><div id="ql"></div></section></div>
-<div id="t2" class="tab"><div class="g">
-<section><h3>Hãng &amp; nguyên lý</h3><div class="row"><select id="br"></select></div>
-<div class="mute">Mỗi dòng là một bước. Ladder dùng tên đầu vào/đầu ra ghi trong dòng (vd: “Xi lanh ra đến khi GH ra”, “Chờ 2 giây”).</div>
-<textarea id="pr" style="min-height:130px"></textarea></section>
-<section><h3>Bảng I/O</h3><div class="row"><button onclick="addIO('I')">+ Input</button><button onclick="addIO('O')">+ Output</button></div>
-<div class="wrap"><table id="iot"></table></div>
-<div class="mute">Input 1 = START, Input 2 = STOP; input có tên E-STOP là dừng khẩn. “Mô phỏng” = cách input đổi trạng thái khi chạy thử.</div></section></div>
-<section><h3>Truyền thông PLC–Robot / PLC–PC</h3><div class="row"><button onclick="addCM('PLC-Robot')">+ PLC-Robot</button><button onclick="addCM('PLC-PC')">+ PLC-PC</button></div><div class="wrap"><table id="cmt"></table></div><div class="mute">“PLC →” là đầu ra, “→ PLC” là đầu vào: được đưa vào ladder và mô phỏng. Dùng tên tín hiệu trong nguyên lý (vd “Chờ robot xong”).</div></section>
-<section><div class="row"><button class="p" onclick="gen()">Sinh ladder</button><button onclick="cp()">Sao chép mã lệnh</button></div>
-<div class="wrap" id="lad"></div><div class="mute">Mã lệnh theo hãng đã chọn:</div><pre id="out"></pre></section></div>
-
-<div id="t3" class="tab"><div class="g">
-<section><h3>Bảng điều khiển ảo</h3><div id="pnl"></div></section>
-<section><h3>Trạng thái</h3><div id="leds"></div><div class="mute" id="tc"></div></section></div>
-<canvas id="cv" width="640" height="200"></canvas>
-<section style="margin-top:12px"><h3>Ladder đang chạy (xanh = có tín hiệu)</h3><div class="wrap" id="lad3"></div></section></div>
 </main>
 <script type="module" src="/src/main.js"></script>
 </body></html>
