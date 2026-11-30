@@ -19,7 +19,7 @@
 
 <div id="t1" class="tab">
 <section><h3>Tra cứu thiết bị</h3>
-<div class="row"><input id="q" placeholder="Tìm mã, tên, loại..." style="flex:1;min-width:160px"><select id="cat"></select><button class="p" onclick="scan()">Quét QR</button></div>
+<div class="row"><div class="xw"><input id="q" placeholder="Tìm mã, tên, loại..." autocomplete="off"><button class="xb" id="qx" aria-label="Xóa ô tìm kiếm" hidden onclick="clrQ()">×</button></div><select id="cat"></select><button class="p" onclick="scan()">Quét QR</button></div><div id="sug" hidden></div>
 <div id="scanbox" hidden><video id="qrv" playsinline muted></video>
 <div class="row"><button onclick="stopScan()">Dừng</button><label class="mute">hoặc chọn ảnh QR: <input type="file" accept="image/*" id="qrf"></label></div><div class="mute" id="scanmsg"></div></div>
 <div id="devs"></div></section>
