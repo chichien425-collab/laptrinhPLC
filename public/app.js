@@ -34,7 +34,7 @@ function devCard(d){const img=(S.img||{})[d.c],doc=(S.docs||{})[d.c],kw=encodeUR
 return `<div class="dev"><h4>${esc(d.n)} <span class="mute">${c} · ${CATS[d.k]}</span></h4>${img?`<img src="${img}" alt="" style="max-width:160px;border-radius:4px;display:block;margin:4px 0">`:''}<div>${esc(d.d)}</div>
 <div class="row" style="margin-top:6px"><button data-c="${c}" onclick="pickImg(this.dataset.c)">Ảnh</button>${d.w?`<button onclick="showW('${d.w}')">Xem sơ đồ</button>`:''}${d.my?`<button class="d" data-c="${c}" onclick="delDev(this.dataset.c)">Xóa</button>`:''}</div>
 <h4 style="margin:12px 0 6px">Tài liệu đấu nối, nguyên lý, cấu hình</h4>
-<div class="row"><button class="p" data-c="${c}" onclick="findDoc(this.dataset.c)">Dò bằng AI</button>${lk('Hình ảnh',g+'tbm=isch&q='+kw)}${lk('Sơ đồ đấu dây',g+'tbm=isch&q='+kw+'+wiring+diagram')}${lk('Manual PDF',g+'q='+kw+'+manual+filetype:pdf')}${lk('Cấu hình',g+'q='+kw+'+configuration+setup')}${lk('YouTube','https://www.youtube.com/results?search_query='+kw)}</div>
+<div class="row"><button class="p" data-c="${c}" onclick="findDoc(this.dataset.c)">Dò bằng AI</button><button data-c="${c}" onclick="findPic(this.dataset.c,'pic')">Hình ảnh</button><button data-c="${c}" onclick="findPic(this.dataset.c,'wire')">Sơ đồ đấu dây</button>${lk('Manual PDF',g+'q='+kw+'+manual+filetype:pdf')}${lk('Cấu hình',g+'q='+kw+'+configuration+setup')}${lk('YouTube','https://www.youtube.com/results?search_query='+kw)}</div>
 <div id="docm" class="mute"></div><div id="docr">${renDoc(doc)}</div></div>`}
 function renDoc(d){if(!d)return '<div class="mute">Chưa dò. Bấm "Dò bằng AI" (cần API key ở tab Khảo sát) hoặc dùng các liên kết tìm nhanh.</div>';
 const sec=(t,x)=>x?`<h4 style="margin:10px 0 2px">${t}</h4><div style="white-space:pre-wrap">${esc(x)}</div>`:'';
@@ -42,6 +42,24 @@ return sec('Đấu nối',d.wire)+sec('Nguyên lý hoạt động',d.principle)+
 ((d.images||[]).length?'<h4 style="margin:10px 0 4px">Hình ảnh / sơ đồ tìm được</h4><div class="row" style="align-items:flex-start">'+d.images.map(i=>`<a href="${esc(i.u)}" target="_blank" rel="noopener"><img src="${esc(i.u)}" alt="${esc(i.t||'')}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()" style="width:150px;border-radius:4px"></a>`).join('')+'</div><div class="mute">Ảnh do AI tìm trên web, có thể chưa chính xác — đối chiếu tài liệu gốc.</div>':'')+
 ((d.links||[]).length?'<h4 style="margin:10px 0 2px">Tài liệu tham khảo</h4>'+d.links.map(l=>`<div><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||l.u)}</a></div>`).join(''):'')+
 (d.wire||d.principle||d.config||(d.images||[]).length||(d.links||[]).length?'':'<div class="mute">Không tìm thấy tài liệu phù hợp.</div>')}
+async function commons(q){const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch='+encodeURIComponent(q)+'&prop=imageinfo&iiprop=url&iiurlwidth=320&format=json&origin=*'),j=await r.json();
+return Object.values((j.query||{}).pages||{}).map(p=>({u:p.imageinfo&&p.imageinfo[0]&&p.imageinfo[0].thumburl,t:(p.title||'').replace(/^File:/,'')})).filter(x=>x.u)}
+async function aiImgs(q,kind,key){const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:$('am').value||'claude-sonnet-5-5',max_tokens:2500,tools:[{type:'web_search_20250305',name:'web_search',max_uses:4}],
+system:'Dùng web_search tìm '+(kind==='wire'?'sơ đồ đấu dây (wiring diagram) trong datasheet/manual':'ảnh sản phẩm')+' của thiết bị được hỏi. Chỉ trả về JSON thuần: {"note":"'+(kind==='wire'?'tóm tắt cách đấu dây (chân, màu dây, nguồn, I/O) bằng tiếng Việt':'')+'","images":[{"u":"URL ảnh trực tiếp http(s) (.jpg/.png/.gif) lấy từ trang đã tìm thấy","t":"mô tả"}]}. Tối đa 6 ảnh. Không bịa URL; không có thì để mảng rỗng.',messages:[{role:'user',content:'Thiết bị: '+q}]})});
+const j=await res.json();if(!res.ok)throw new Error(j.error&&j.error.message||res.status);
+const t=j.content.filter(x=>x.type==='text').map(x=>x.text).join(''),o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+return{note:o.note||'',images:(o.images||[]).filter(i=>/^https?:\/\//i.test(i.u||'')).slice(0,6)}}
+async function findPic(c,kind){const d=all().find(x=>x.c===c);if(!d)return;const q=d.n.includes(d.c)?d.n:d.c+' '+d.n,box=$(kind==='wire'?'wres':'ires'),key=$('ak').value.trim(),lb=kind==='wire'?'sơ đồ đấu dây':'hình ảnh';
+if(kind==='pic')$('imsel').value=c;
+box.innerHTML='<div class="mute" style="margin:8px 0">Đang tìm '+lb+' cho '+esc(c)+'...</div>';box.scrollIntoView({behavior:'smooth',block:'nearest'});
+let imgs=[],note='',src='',err='';
+if(key){try{const o=await aiImgs(q,kind,key);imgs=o.images;note=o.note;src='AI + web'}catch(e){err=e.message}}
+if(!imgs.length){try{imgs=await commons(kind==='wire'?q+' wiring diagram':q);if(imgs.length)src='Wikimedia Commons'}catch(e){}}
+const g=encodeURIComponent(q+(kind==='wire'?' wiring diagram':''));
+box.innerHTML=`<h4 style="margin:10px 0 4px">Kết quả ${lb}: ${esc(c)}${src?` <span class="mute">(${src})</span>`:''}</h4>`+(note?`<div style="white-space:pre-wrap;margin-bottom:6px">${esc(note)}</div>`:'')+
+(imgs.length?'<div class="row" style="align-items:flex-start">'+imgs.map(i=>`<div class="dev" style="width:150px;text-align:center"><a href="${esc(i.u)}" target="_blank" rel="noopener"><img src="${esc(i.u)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.dev').remove()" style="width:100%;border-radius:4px"></a><div class="mute">${esc((i.t||'').slice(0,40))}</div>${kind==='pic'?`<button data-c="${esc(c)}" data-u="${esc(i.u)}" onclick="useImg(this.dataset.c,this.dataset.u)">Dùng làm ảnh</button>`:''}</div>`).join('')+'</div><div class="mute">Ảnh tìm tự động, có thể chưa chính xác — đối chiếu tài liệu gốc của hãng.</div>'
+:'<div class="mute">Không tìm thấy ảnh phù hợp'+(key?'':' (nhập API key ở tab Khảo sát để AI tìm sâu hơn)')+(err?' — lỗi AI: '+esc(err):'')+'. <a href="https://www.google.com/search?tbm=isch&q='+g+'" target="_blank" rel="noopener">Mở Google Images</a> nếu cần.</div>')}
+function useImg(c,u){(S.img=S.img||{})[c]=u;save();renImg();renDevs()}
 async function findDoc(c){const d=all().find(x=>x.c===c),key=$('ak').value.trim(),m=$('docm');
 if(!key){m.textContent='Chưa có API key — nhập ở tab Khảo sát → Cài đặt AI, hoặc dùng các liên kết tìm nhanh bên cạnh.';return}
 m.textContent='Đang tìm tài liệu trên web (có thể mất 20–60 giây)...';
