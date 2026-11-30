@@ -29,11 +29,39 @@ const DB=[
 {c:'ASD-B2',n:'Delta ASD-B2 servo',k:3,d:'CN1: PULSE/SIGN, SON, ALRM; CN3: RS-485',w:'servo'},
 {c:'RS485-MODBUS',n:'Modbus RTU cơ bản',k:4,d:'A(D+)/B(D-), 9600/19200 8N1/8E1, điện trở cuối 120Ω ở 2 đầu',w:'rs485'}];
 const all=()=>DB.concat(P().dev);
-function renDevs(hl){const q=$('q').value.toLowerCase(),c=$('cat').value;if(!q&&!hl){$('devs').innerHTML='';return}const r=all().filter(d=>(c===''||d.k==c)&&(hl?d.c.toLowerCase()===hl.toLowerCase():(d.c+d.n+d.d).toLowerCase().includes(q)));
-$('devs').innerHTML=r.length?r.map(d=>`<div class="dev"><h4>${esc(d.n)} <span class="mute">${esc(d.c)} · ${CATS[d.k]}</span></h4>${(S.img||{})[d.c]?`<img src="${S.img[d.c]}" alt="" style="max-width:160px;border-radius:4px;display:block;margin:4px 0">`:''}<div>${esc(d.d)}</div><button onclick="pickImg('${esc(d.c)}')">Ảnh</button> ${d.w?`<button onclick="showW('${d.w}')">Xem sơ đồ</button>`:''}${d.my?` <button class="d" onclick="delDev('${esc(d.c)}')">Xóa</button>`:''}</div>`).join(''):'<div class="mute">Không thấy thiết bị. Thêm mới ở khung bên cạnh.</div>'}
+let curDev=null;
+function devCard(d){const img=(S.img||{})[d.c],doc=(S.docs||{})[d.c],kw=encodeURIComponent(d.n.includes(d.c)?d.n:d.c+' '+d.n),g='https://www.google.com/search?',lk=(t,u)=>`<a class="lk" target="_blank" rel="noopener" href="${u}">${t}</a>`,c=esc(d.c);
+return `<div class="dev"><h4>${esc(d.n)} <span class="mute">${c} · ${CATS[d.k]}</span></h4>${img?`<img src="${img}" alt="" style="max-width:160px;border-radius:4px;display:block;margin:4px 0">`:''}<div>${esc(d.d)}</div>
+<div class="row" style="margin-top:6px"><button data-c="${c}" onclick="pickImg(this.dataset.c)">Ảnh</button>${d.w?`<button onclick="showW('${d.w}')">Xem sơ đồ</button>`:''}${d.my?`<button class="d" data-c="${c}" onclick="delDev(this.dataset.c)">Xóa</button>`:''}</div>
+<h4 style="margin:12px 0 6px">Tài liệu đấu nối, nguyên lý, cấu hình</h4>
+<div class="row"><button class="p" data-c="${c}" onclick="findDoc(this.dataset.c)">Dò bằng AI</button>${lk('Hình ảnh',g+'tbm=isch&q='+kw)}${lk('Sơ đồ đấu dây',g+'tbm=isch&q='+kw+'+wiring+diagram')}${lk('Manual PDF',g+'q='+kw+'+manual+filetype:pdf')}${lk('Cấu hình',g+'q='+kw+'+configuration+setup')}${lk('YouTube','https://www.youtube.com/results?search_query='+kw)}</div>
+<div id="docm" class="mute"></div><div id="docr">${renDoc(doc)}</div></div>`}
+function renDoc(d){if(!d)return '<div class="mute">Chưa dò. Bấm "Dò bằng AI" (cần API key ở tab Khảo sát) hoặc dùng các liên kết tìm nhanh.</div>';
+const sec=(t,x)=>x?`<h4 style="margin:10px 0 2px">${t}</h4><div style="white-space:pre-wrap">${esc(x)}</div>`:'';
+return sec('Đấu nối',d.wire)+sec('Nguyên lý hoạt động',d.principle)+sec('Cách cấu hình',d.config)+
+((d.images||[]).length?'<h4 style="margin:10px 0 4px">Hình ảnh / sơ đồ tìm được</h4><div class="row" style="align-items:flex-start">'+d.images.map(i=>`<a href="${esc(i.u)}" target="_blank" rel="noopener"><img src="${esc(i.u)}" alt="${esc(i.t||'')}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()" style="width:150px;border-radius:4px"></a>`).join('')+'</div><div class="mute">Ảnh do AI tìm trên web, có thể chưa chính xác — đối chiếu tài liệu gốc.</div>':'')+
+((d.links||[]).length?'<h4 style="margin:10px 0 2px">Tài liệu tham khảo</h4>'+d.links.map(l=>`<div><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||l.u)}</a></div>`).join(''):'')+
+(d.wire||d.principle||d.config||(d.images||[]).length||(d.links||[]).length?'':'<div class="mute">Không tìm thấy tài liệu phù hợp.</div>')}
+async function findDoc(c){const d=all().find(x=>x.c===c),key=$('ak').value.trim(),m=$('docm');
+if(!key){m.textContent='Chưa có API key — nhập ở tab Khảo sát → Cài đặt AI, hoặc dùng các liên kết tìm nhanh bên cạnh.';return}
+m.textContent='Đang tìm tài liệu trên web (có thể mất 20–60 giây)...';
+try{const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:$('am').value||'claude-sonnet-5-5',max_tokens:4000,tools:[{type:'web_search_20250305',name:'web_search',max_uses:5}],
+system:'Bạn là kỹ sư tự động hóa. Dùng web_search tìm tài liệu chính thức (datasheet, manual, hướng dẫn) của thiết bị được hỏi. Chỉ trả về JSON thuần: {"wire":"cách đấu dây (chân, màu dây, nguồn, I/O) tiếng Việt, ngắn gọn","principle":"nguyên lý hoạt động","config":"cách cài đặt/cấu hình từng bước (tham số, công tắc, phần mềm)","images":[{"u":"URL ảnh trực tiếp (.jpg/.png) của sơ đồ đấu dây hoặc thiết bị, lấy từ trang đã tìm thấy","t":"mô tả"}],"links":[{"t":"tiêu đề","u":"URL tài liệu"}]}. Mục nào không tìm thấy thì để chuỗi rỗng hoặc mảng rỗng. Không bịa URL hay thông số.',
+messages:[{role:'user',content:'Thiết bị: '+d.n+' (mã '+d.c+'). Ghi chú sẵn có: '+d.d}]})});
+const j=await res.json();if(!res.ok)throw new Error(j.error&&j.error.message||res.status);
+const t=j.content.filter(x=>x.type==='text').map(x=>x.text).join(''),o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),ok=u=>/^https?:\/\//i.test(u||'');
+o.images=(o.images||[]).filter(i=>ok(i.u)).slice(0,6);o.links=(o.links||[]).filter(l=>ok(l.u)).slice(0,8);
+(S.docs=S.docs||{})[c]=o;save();if(curDev===c){renDevs();$('docm').textContent='Đã dò xong.'}}
+catch(e){m.textContent='Lỗi: '+e.message+' (cần bật web search trong tài khoản Anthropic Console). Có thể dùng các liên kết tìm nhanh.'}}
+function renDevs(hl){if(hl)curDev=hl;const d=curDev&&all().find(x=>x.c.toLowerCase()===curDev.toLowerCase());if(!d){curDev=null;$('devs').innerHTML='';return}$('sug').hidden=true;$('devs').innerHTML=devCard(d)}
+function renSug(){const q=$('q').value.toLowerCase().trim(),c=$('cat').value,box=$('sug');if(!q){box.hidden=true;return}
+const r=all().filter(d=>(c===''||d.k==c)&&(d.c+d.n+d.d).toLowerCase().includes(q)).slice(0,8);
+box.innerHTML=r.length?r.map(d=>`<div class="sg" data-c="${esc(d.c)}" onclick="pickDev(this.dataset.c)"><b>${esc(d.c)}</b> <span class="mute">${esc(d.n)} · ${CATS[d.k]}</span></div>`).join(''):'<div class="mute" style="padding:8px">Không thấy thiết bị. Thêm mới ở khung bên cạnh.</div>';box.hidden=false}
+function pickDev(c){$('q').value=c;$('qx').hidden=false;curDev=c;renDevs();const d=all().find(x=>x.c===c);if(d&&d.w)showW(d.w);$('q').blur()}
+function clrQ(){$('q').value='';$('qx').hidden=true;$('sug').hidden=true;curDev=null;renDevs();$('q').focus()}
 function addDev(){const c=$('nc').value.trim();if(!c)return;P().dev.push({c,n:$('nn').value||c,k:+$('nk').value,d:$('nd').value,my:1});save();$('nc').value=$('nn').value=$('nd').value='';renDevs();renImg()}
-function delDev(c){P().dev=P().dev.filter(d=>d.c!==c);save();renDevs();renImg()}
-$('q').oninput=()=>renDevs();$('cat').onchange=()=>renDevs();
+function delDev(c){P().dev=P().dev.filter(d=>d.c!==c);save();if(curDev===c)curDev=null;renDevs();renImg()}
+$('q').oninput=()=>{$('qx').hidden=!$('q').value;renSug()};$('q').onfocus=()=>{renSug();$('q').select()};$('cat').onchange=renSug;
 $('cat').innerHTML='<option value="">Tất cả loại</option>'+CATS.map((c,i)=>`<option value="${i}">${c}</option>`).join('');
 $('nk').innerHTML=CATS.map((c,i)=>`<option value="${i}">${c}</option>`).join('');
 $('wk').innerHTML=Object.entries(WK).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
